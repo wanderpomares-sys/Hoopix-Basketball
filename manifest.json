@@ -1,7 +1,7 @@
 {
   "name": "Hoopix",
   "short_name": "Hoopix",
-  "description": "Do bairro à LMB: gerencie seu time de basquete.",
+  "description": "Jogo de gestão de basquete: monte seu time, vença campeonatos e chegue à LMB.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
@@ -27,5 +27,11 @@
       "platform": "webapp",
       "url": "https://hoopix.com.br/manifest.json"
     }
-  ]
+  ],
+  "id": "/",
+  "categories": [
+    "games",
+    "sports"
+  ],
+  "lang": "pt-BR"
 }
