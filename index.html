@@ -520,6 +520,7 @@ html{overscroll-behavior-y:contain}
 .ihand{animation:ihand 1s ease-in-out infinite}@keyframes ihand{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
 .ibounce{animation:ibob 1.2s ease-in-out infinite}@keyframes ibob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 
+table.rk .rkf{background:none;border:0;color:inherit;opacity:.55;font-size:15px;cursor:pointer;padding:2px 4px}table.rk .rkf:hover{opacity:1}
 </style>
 </head>
 <body>
@@ -563,6 +564,10 @@ const CONFIG = {
   fatStarter: 15, fatBench: 5, fatIdle: 8,
   sigma: 4.5, marketSize: 5, rShift: 4, startFame: 40
 };
+/* Versão da Google Play (o app da loja abre com ?app=play): sem loja paga e sem anúncio simulado. */
+const PLAY = (() => { try { if (/[?&]app=play/.test(location.search)) localStorage.setItem('hoopix_play', '1'); return localStorage.getItem('hoopix_play') === '1' || String(document.referrer).indexOf('android-app://') === 0; } catch (e) { return false; } })();
+if (PLAY) CONFIG.simulatePurchases = false;
+const ADI = PLAY ? '🎁' : '📺';
 
 /* ---------- UTIL ---------- */
 const RNG = { f: Math.random };
@@ -2098,6 +2103,19 @@ const ROWS = [
 ];
 function buildDict(rows) { const D = { pt: {}, en: {}, es: {}, fr: {} }; rows.forEach(r => { D.pt[r[0]] = r[1]; D.en[r[0]] = r[2]; D.es[r[0]] = r[3]; D.fr[r[0]] = r[4]; }); return D; }
 const DICT = buildDict(ROWS);
+/* Versão da Google Play: os botões de "vídeo" viram bônus, porque esta versão não tem anúncios. */
+if (PLAY) [
+  ['btn_refresh', 'Nova lista (bônus)', 'New list (bonus)', 'Nueva lista (bono)', 'Nouvelle liste (bonus)'],
+  ['btn_extra', 'Ação extra (bônus)', 'Extra action (bonus)', 'Acción extra (bono)', 'Action bonus'],
+  ['btn_ad_coins', 'Ganhar {c} (bônus)', 'Get {c} (bonus)', 'Ganar {c} (bono)', 'Gagner {c} (bonus)'],
+  ['btn_double', 'Dobrar bilheteria: +{c} (bônus)', 'Double ticket sales: +{c} (bonus)', 'Duplicar taquilla: +{c} (bono)', 'Doubler la billetterie : +{c} (bonus)'],
+  ['btn_bail', 'Salvar o clube (bônus)', 'Save the club (bonus)', 'Salvar el club (bono)', 'Sauver le club (bonus)'],
+  ['ad_title', 'Bônus chegando...', 'Bonus coming...', 'Llega el bono...', 'Bonus en route...'],
+  ['train_hint', 'Uma ação por rodada. Use o bônus para ganhar uma extra.', 'One action per round. Use the bonus to get an extra one.', 'Una acción por ronda. Usa el bono para ganar una extra.', 'Une action par tour. Utilise le bonus pour en gagner une autre.'],
+  ['tg_noact', 'Sem ações de treino. Use o bônus para ganhar uma extra.', 'No training actions left. Use the bonus to get an extra one.', 'Sin acciones de entreno. Usa el bono para ganar una extra.', "Plus d'actions d'entraînement. Utilise le bonus pour en gagner une autre."],
+  ['fin_ads', 'Bônus', 'Bonus', 'Bono', 'Bonus'],
+  ['l_ad', 'Bônus', 'Bonus', 'Bono', 'Bonus']
+].forEach(r => { DICT.pt[r[0]] = r[1]; DICT.en[r[0]] = r[2]; DICT.es[r[0]] = r[3]; DICT.fr[r[0]] = r[4]; });
 
 
 /* =====================================================================
@@ -2364,7 +2382,7 @@ function olCall(fn, body) {
 function olSubmit() {
   const o = olGet();
   if (!o.on || !o.id || !G) return Promise.resolve(false);
-  const nm = (G.name || 'Time').trim().slice(0, 20); const name = nm.length < 2 ? nm + '_' : nm;
+  const nm = rkClean(G.name); const name = nm.length < 2 ? nm + '_' : nm;
   return olCall('bm_submit', { p_id: o.id, p_secret: o.secret, p_name: name, p_tier: Math.max(0, Math.min(5, G.tier | 0)), p_season: Math.max(0, Math.min(1000, G.season | 0)), p_trophies: Math.min(1000, G.trophies.length), p_fame: Math.round(G.fame), p_score: olScore(G) }).then(() => true).catch(() => false);
 }
 function olJoin() {
@@ -2390,8 +2408,8 @@ function rankDraw() {
   if (RK.err) h += `<p class="desc">${t('rk_err')}</p>`;
   else if (!RK.rows) h += `<p class="desc">${t('rk_loading')}</p>`;
   else if (!RK.rows.length) h += `<p class="desc">${t('rk_empty')}</p>`;
-  else h += `<table class="rk">${RK.rows.map((x, i) => `<tr class="${x.id === o.id ? 'me' : ''}"><td>${i + 1}</td><td class="tn">${crest(x.name, 22, false)}${esc(x.name)}</td><td>${tierName(Math.max(0, Math.min(5, x.tier | 0)))}</td><td><b>${(x.score | 0).toLocaleString(LOC[S.lang])}</b></td></tr>`).join('')}</table>`;
-  h += `<p class="desc">${t('rk_how')}</p>`;
+  else h += `<table class="rk">${RK.rows.filter(x => !rkHidden().includes(x.id)).map((x, i) => `<tr class="${x.id === o.id ? 'me' : ''}"><td>${i + 1}</td><td class="tn">${crest(x.name, 22, false)}${esc(x.name)}</td><td>${tierName(Math.max(0, Math.min(5, x.tier | 0)))}</td><td><b>${(x.score | 0).toLocaleString(LOC[S.lang])}</b></td><td>${x.id === o.id ? '' : `<button class="rkf" data-a="rkden" data-id="${esc(x.id)}" data-n="${esc(x.name)}" title="${t('rk_den')}" aria-label="${t('rk_den')}">⚑</button>`}</td></tr>`).join('')}</table>`;
+  h += `<p class="desc">${t('rk_how')} <a href="termos.html#ranking" target="_blank" rel="noopener">${t('rk_rules')}</a></p>`;
   if (o.on) h += `<div class="row sm"><span>${t('rk_you')}</span><b>${olScore(G).toLocaleString(LOC[S.lang])}</b></div><button class="btn ghost" data-a="rkleave">${t('rk_leave')}</button>`;
   else h += `<p class="desc">${t('rk_join_d')}</p><button class="btn big" data-a="rkjoin">${t('rk_join')}</button>`;
   h += `<button class="btn ghost" data-a="close">OK</button>`;
@@ -2401,7 +2419,7 @@ function rankDraw() {
 /* ---------- ranking semanal real (requer o SQL supabase_semanal.sql) ---------- */
 function olSubmitWeek() {
   const o = olGet(); if (!o.on || !o.id || !G || typeof wkScore !== 'function') return Promise.resolve(false);
-  const nm = (G.name || 'Time').trim().slice(0, 20), name = nm.length < 2 ? nm + '_' : nm;
+  const nm = rkClean(G.name), name = nm.length < 2 ? nm + '_' : nm;
   return olCall('bm_submit_week', { p_id: o.id, p_secret: o.secret, p_week: wkNum(), p_name: name, p_tier: Math.max(0, Math.min(5, G.tier | 0)), p_score: Math.max(0, Math.min(99999, wkScore())) }).then(() => true).catch(() => false);
 }
 const _olFetch0 = olFetch;
@@ -2849,7 +2867,7 @@ function renderTeam() {
 /* ---------- TELA: CONTRATAR ---------- */
 function renderHire() {
   let h = pgimg(t('eb_hire'), t('nav_hire'), BANW.hire, '82% 50%') + `<div class="card">${sban(BANW.scout, 'r')}<h2>${t('contratar_jogador')}</h2><div class="row"><span>${t('lbl_roster')}</span><b>${G.roster.length}/${CONFIG.rosterMax}</b></div><p class="desc">${G.staff.scout >= 1 ? t('scout_on', { n: G.staff.scout }) : t('scout_off')}</p>
-  <button class="btn ghost sm" data-a="refresh">📺 ${t('btn_refresh')}</button></div>`;
+  <button class="btn ghost sm" data-a="refresh">${ADI} ${t('btn_refresh')}</button></div>`;
   G.market.forEach(p => {
     h += plCard(p, 'hire') + `<div class="row"><span>${t('lbl_fee')}</span><b>${fmt(feeOf(p))}</b></div><button class="btn sm" data-a="hire" data-id="${p.id}" ${G.cash < feeOf(p) ? 'disabled' : ''}>${t('contratar_jogador')}</button></div>`;
   });
@@ -2863,7 +2881,7 @@ function renderTrain() {
   const p = G.roster.find(x => x.id === d.pid), left = G.actions;
   const capped = ovr(p) >= p.pot;
   let h = pgimg(t('eb_train'), t('nav_train'), BANW.train, '78% 50%');
-  h += `<div class="card ytl"><div class="row"><b>${t('lbl_actions')}</b><span class="apips">${Array.from({ length: Math.max(left, 3) }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span></div><p class="desc">${t('train_hint')}</p>${left <= 0 ? `<button class="btn ghost sm pulse" id="xbtn" data-a="extra">📺 ${t('btn_extra')}</button>` : ''}</div>`;
+  h += `<div class="card ytl"><div class="row"><b>${t('lbl_actions')}</b><span class="apips">${Array.from({ length: Math.max(left, 3) }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span></div><p class="desc">${t('train_hint')}</p>${left <= 0 ? `<button class="btn ghost sm pulse" id="xbtn" data-a="extra">${ADI} ${t('btn_extra')}</button>` : ''}</div>`;
   h += `<div class="card tstage"><div class="tsh">${portrait(p, 'tbig')}<div class="tsi"><b>${esc(p.name)}</b><small>${t('pos_' + p.pos)} · OVR ${ovr(p)} / ${p.pot}</small><div class="meters"><div><span>${t('lbl_fatigue')} ${Math.round(p.fatigue)}</span>${bar(p.fatigue, fatCls(p.fatigue))}</div></div></div></div>
   <div class="chips tpl">${G.roster.map(x => `<button class="chip ${d.pid === x.id ? 'on' : ''}" data-a="dpick" data-id="${x.id}">${esc(x.name.split(' ')[0])}</button>`).join('')}</div>
   <h4 class="tl">${t('tg_pickattr')}</h4><div class="tattrs">${ATTRS.map(k => `<button class="ta ${d.attr === k ? 'on' : ''}" data-a="dattr" data-k="${k}"><span>${t('attr_' + k)}</span><b>${p[k]}</b>${bar(p[k])}</button>`).join('')}</div>${capped ? `<p class="desc">⚠ ${t('tg_cap')}: ${ovr(p)}/${p.pot}</p>` : ''}</div>`;
@@ -2964,8 +2982,8 @@ function renderMoney() {
   else h += `<p class="desc">${t('spons_none')}</p>`;
   h += `</div><div class="card">${sban(BANW.med, 'r')}<h3>👔 ${t('fin_staff_t')}</h3>`;
   ['fisio', 'prep', 'scout'].forEach(k => { const l = G.staff[k], c = T.staff * [1, 3, 9][Math.min(l, 2)]; h += `<div class="staff"><img class="sp ${l ? '' : 'off'}" src="${pplPick(k, G.name + k)}" alt=""><div><b>${t('staff_' + k)}</b> <span class="pips">${lvl(l)}</span><small>${t('staff_' + k + '_d')}</small></div>${l < 3 ? `<button class="btn sm" data-a="staff" data-k="${k}">${fmt(c)}</button>` : `<span class="tag ok">MAX</span>`}</div>`; });
-  h += `</div><div class="card"><h3>📺 ${t('fin_ads')}</h3><button class="btn" data-a="adcoins" ${G.adsLeft <= 0 ? 'disabled' : ''}>${t('btn_ad_coins', { c: fmt(T.adCoin * B) })}</button></div>`;
-  h += `<div class="card"><h3>🛒 ${t('fin_shop')}</h3><p class="desc">${t('shop_test')}</p>${[1, 2, 3].map(i => `<button class="btn ghost" data-a="buy" data-v="${i}">${t('pack_' + i, { c: fmt(T.adCoin * [5, 20, 80][i - 1]) })} <b>${t('price_' + i)}</b></button>`).join('')}
+  h += `</div><div class="card"><h3>${ADI} ${t('fin_ads')}</h3><button class="btn" data-a="adcoins" ${G.adsLeft <= 0 ? 'disabled' : ''}>${t('btn_ad_coins', { c: fmt(T.adCoin * B) })}</button></div>`;
+  if (!PLAY) h += `<div class="card"><h3>🛒 ${t('fin_shop')}</h3><p class="desc">${t('shop_test')}</p>${[1, 2, 3].map(i => `<button class="btn ghost" data-a="buy" data-v="${i}">${t('pack_' + i, { c: fmt(T.adCoin * [5, 20, 80][i - 1]) })} <b>${t('price_' + i)}</b></button>`).join('')}
   <button class="btn ${G.premium ? 'ghost' : ''}" data-a="premium">${G.premium ? '✔ ' : ''}${t('pack_premium')} <b>${t('price_prem')}</b><small>${t('pack_premium_d')}</small></button></div>`;
   h += `<div class="card"><h3>🏟️ ${t('fin_fac')}</h3>${[['arena', '🏟️'], ['gym', '🏋️'], ['med', '🩺'], ['shop', '🛍️']].map(([k, ic]) => { const l = fl(G, k), c = facCost(G, k); return `<div class="facb">${facHero(k, l)}<div class="fac"><span class="fi">${ic}</span><div><b>${t('fac_' + k)}</b> <span class="pips">${lvl(l)}</span><small>${t('fac_' + k + '_d')}</small></div>${l >= 3 ? `<span class="tag ok">MAX</span>` : `<button class="btn sm" data-a="fac" data-v="${k}" ${G.cash < c ? 'disabled' : ''}>${fmt(c)}</button>`}</div></div>`; }).join('')}</div>`;
   if (G.ledger.length) h += `<div class="card"><h3>${t('fin_ledger')}</h3>${G.ledger.slice(0, 10).map(l => `<div class="row sm"><span>${t(l.k)}</span><b class="${l.a < 0 ? 'neg' : 'pos'}">${sgn(l.a)}</b></div>`).join('')}</div>`;
@@ -2996,7 +3014,7 @@ function renderMenu() {
   const sw = (on, a) => `<button class="sw ${on ? 'on' : ''}" data-a="${a}" aria-pressed="${on ? 'true' : 'false'}"><i></i></button>`;
   return pghead(t('eb_menu'), t('btn_menu')) + `<div class="card set"><h3>${t('lbl_lang')}</h3><div class="lgrid">${LANGS.map(l => `<button class="lg ${S.lang === l ? 'on' : ''}" data-a="lang" data-l="${l}"><span class="fl">${FLAG[l]}</span><b>${LN[l][0]}</b><small>${LN[l][1]}</small></button>`).join('')}</div></div>
   <div class="card set"><div class="srow"><span>🔊 ${t('lbl_sfx')}</span>${sw(S.sfx, 'tsfx')}</div><div class="srow"><span>🎵 ${t('lbl_music')}</span>${sw(S.music, 'tmusic')}</div></div>
-  <div class="mgrid"><button class="mb" data-a="estilo">👕<span>${t('sp_btn')}</span></button><button class="mb" data-a="duelo">⚔️<span>${t('du_btn')}</span></button><button class="mb" data-a="album">🃏<span>${t('al_btn')}</span></button><button class="mb" data-a="metas">🏅<span>${t('mt_title')}</span></button>${(typeof instStandalone === 'function' && !instStandalone()) ? `<button class="mb" data-a="inst">📲<span>${t('in_menu')}</span></button>` : ''}<button class="mb" data-a="help">❓<span>${t('btn_help')}</span></button><button class="mb" data-a="intro">🎬<span>${t('btn_intro')}</span></button><button class="mb" data-a="legal">⚖️<span>${t('btn_legal')}</span></button><button class="mb" data-a="home">🏠<span>${t('btn_home')}</span></button><button class="mb" data-a="backup">💾<span>${t('bk_btn')}</span></button><button class="mb danger" data-a="reset">🗑<span>${t('btn_reset')}</span></button></div>
+  <div class="mgrid"><button class="mb" data-a="estilo">👕<span>${t('sp_btn')}</span></button><button class="mb" data-a="duelo">⚔️<span>${t('du_btn')}</span></button><button class="mb" data-a="album">🃏<span>${t('al_btn')}</span></button><button class="mb" data-a="metas">🏅<span>${t('mt_title')}</span></button>${(typeof instStandalone === 'function' && !instStandalone() && instMobile()) ? `<button class="mb" data-a="inst">📲<span>${t('in_menu')}</span></button>` : ''}<button class="mb" data-a="help">❓<span>${t('btn_help')}</span></button><button class="mb" data-a="intro">🎬<span>${t('btn_intro')}</span></button><button class="mb" data-a="legal">⚖️<span>${t('btn_legal')}</span></button><button class="mb" data-a="home">🏠<span>${t('btn_home')}</span></button><button class="mb" data-a="backup">💾<span>${t('bk_btn')}</span></button><button class="mb danger" data-a="reset">🗑<span>${t('btn_reset')}</span></button></div>
   <p class="fine">${t('app_title')} · ${t('cur_name')}: ${CONFIG.symbol}</p>`;
 }
 
@@ -3030,7 +3048,7 @@ function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList
 function watchAd(cb) {
   if (G && G.premium) { cb(); return; }
   let n = CONFIG.adSeconds; const L = $('#adlayer');
-  L.innerHTML = `<div class="mback"><div class="mbox"><div class="ad"><div class="adbox">📺<p>${t('ad_title')}</p><b id="adn">${n}</b></div></div></div></div>`; L.classList.add('on');
+  L.innerHTML = `<div class="mback"><div class="mbox"><div class="ad"><div class="adbox">${ADI}<p>${t('ad_title')}</p><b id="adn">${n}</b></div></div></div></div>`; L.classList.add('on');
   const iv = setInterval(() => { n--; const el = $('#adn'); if (el) el.textContent = Math.max(n, 0); if (n <= 0) { clearInterval(iv); L.classList.remove('on'); L.innerHTML = ''; cb(); } }, 1000);
 }
 
@@ -3071,7 +3089,7 @@ function showResult(m) {
   h += `<div class="box">${m.box.filter(b => b.starter).map(b => `<div class="row sm"><span>${esc(b.name)}</span><span>${b.pts} ${t('lbl_pts')} · ${b.reb} ${t('lbl_reb')}</span></div>`).join('')}</div>`;
   if (r.msgs.length) h += `<div class="msgs">${r.msgs.map(x => x.k === 'msg_injured' ? injCard(x.p, x.n) : `<div class="warn">${t(x.k, { p: esc(x.p || ''), n: x.n })}</div>`).join('')}</div>`;
   h += `<div class="fin">${r.gate ? `<div class="row sm"><span>${t('f_gate')}</span><b class="pos">+${fmt(r.gate)}</b></div>` : ''}${r.shop ? `<div class="row sm"><span>${t('f_shop')}</span><b class="pos">+${fmt(r.shop)}</b></div>` : ''}${r.sponsor ? `<div class="row sm"><span>${t('fin_sponsor')}</span><b class="pos">+${fmt(r.sponsor)}</b></div>` : ''}${r.bonus ? `<div class="row sm"><span>${t('f_bonus')}</span><b class="pos">+${fmt(r.bonus)}</b></div>` : ''}<div class="row sm"><span>${t('fin_salaries')}</span><b class="neg">−${fmt(r.salaries)}</b></div>${r.staff ? `<div class="row sm"><span>${t('fin_staff')}</span><b class="neg">−${fmt(r.staff)}</b></div>` : ''}${r.travel ? `<div class="row sm"><span>${t('f_travel')}</span><b class="neg">−${fmt(r.travel)}</b></div>` : ''}<div class="row"><b>${t('f_net')}</b><b class="${r.net < 0 ? 'neg' : 'pos'}">${sgn(r.net)}</b></div></div></div>`;
-  if (r.gate > 0 && !G.doubled) h += `<button class="btn ghost" data-a="dbl" data-v="${r.gate}">📺 ${t('btn_double', { c: fmt(r.gate) })}</button>`;
+  if (r.gate > 0 && !G.doubled) h += `<button class="btn ghost" data-a="dbl" data-v="${r.gate}">${ADI} ${t('btn_double', { c: fmt(r.gate) })}</button>`;
   h += `<button class="btn big" data-a="aftermatch">${t('btn_continue')}</button>`;
   modal(h, true); Snd.sfx(r.win ? 'vitoria' : 'derrota');
   if (r.msgs.some(x => x.k === 'msg_brawl')) setTimeout(() => Snd.sfx('briga'), 600);
@@ -3105,7 +3123,7 @@ function eventModal() {
 }
 function gameOver() {
   Snd.sfx('gameover');
-  modal(`<div class="res l"><h2>💸 ${t('go_title')}</h2><p>${t('go_body')}</p></div><button class="btn" data-a="bail">📺 ${t('btn_bail')}</button><button class="btn ghost" data-a="restart">${t('btn_restart')}</button>`, true);
+  modal(`<div class="res l"><h2>💸 ${t('go_title')}</h2><p>${t('go_body')}</p></div><button class="btn" data-a="bail">${ADI} ${t('btn_bail')}</button><button class="btn ghost" data-a="restart">${t('btn_restart')}</button>`, true);
 }
 function seasonEndModal() {
   const se = G.seasonEnd; olSubmit();
@@ -4033,6 +4051,7 @@ const instUA = () => navigator.userAgent || '';
 const instStandalone = () => { try { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; } catch (e) { return false; } };
 const instIOS = () => /iPad|iPhone|iPod/.test(instUA()) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const instAndroid = () => /Android/i.test(instUA());
+const instMobile = () => instIOS() || instAndroid(); /* padrão dos apps: instalar só em celular e tablet */
 const instInApp = () => /FBAN|FBAV|FB_IAB|FBIOS|Instagram|TikTok|musical_ly|BytedanceWebview|Snapchat|Line\/|MicroMessenger|Twitter|; wv\)/i.test(instUA());
 const instPlat = () => INST.plat || (instIOS() ? 'ios' : instAndroid() ? 'and' : 'pc');
 const instMascot = () => (typeof METAIMG !== 'undefined' && METAIMG.mascot) ? `<img class="imas" src="${METAIMG.mascot}" alt="">` : '<span class="imas e">🏀</span>';
@@ -4105,7 +4124,7 @@ function instBarShow() {
    Chrome também informa apps já instalados (related_applications). iPhone não detecta: pergunta com "Já instalei". */
 let instChecked = false;
 function instRelated() { if (instChecked) return; instChecked = true; try { if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(a => { if (a && a.length) { instLS.set({ done: 1 }); instBarHide(); } }).catch(() => { }); } catch (e) { } }
-function instCanAsk() { if (instIOS() || instInApp()) return true; if (/Firefox|FxiOS/i.test(instUA()) && instAndroid()) return true; return !!INST.dp; }
+function instCanAsk() { if (!instMobile()) return false; if (instIOS() || instInApp()) return true; if (/Firefox|FxiOS/i.test(instUA()) && instAndroid()) return true; return !!INST.dp; }
 function instTick() {
   try {
     if (instStandalone()) { instLS.set({ done: 1 }); instBarHide(); return; }
@@ -4133,6 +4152,25 @@ Object.assign(ACT, {
   instgo() { const dp = INST.dp; if (!dp) return; dp.prompt(); dp.userChoice.then(r => { gaEv('install_prompt', { outcome: r && r.outcome }); if (r && r.outcome === 'accepted') { instLS.set({ done: 1 }); closeModal(); } INST.dp = null; }).catch(() => { }); },
   instcopy() { const u = SITE_URL; const ok = () => toast(t('in_copied')); try { navigator.clipboard.writeText(u).then(ok, () => { }); } catch (e) { } },
   inst() { instModal(); }
+});
+
+/* ---------- ranking: denúncia, ocultar e filtro de nomes (exigência da Google Play para conteúdo de usuários) ---------- */
+const RK_MAIL = 'contato@wprepresenta-apps.com.br';
+const RK_BAD = /(caralh|porra|put[ao]|merd|bucet|viad|fdp|pqp|piroc|arromba|vagabund|cuz[aã]o|nazi|hitler|fuck|shit|bitch)/i;
+function rkClean(n) { const s = String(n || 'Time').trim().slice(0, 20); return RK_BAD.test(s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) ? 'Time' : s; }
+function rkHidden() { try { return JSON.parse(localStorage.getItem('hoopix_rk_hide')) || []; } catch (e) { return []; } }
+[['rk_den', 'Denunciar nome', 'Report name', 'Denunciar nombre', 'Signaler le nom'],
+ ['rk_den_q', 'Denunciar o time "{n}"? Ele some do seu ranking agora e a denúncia vai por e-mail para revisão.', 'Report the team "{n}"? It disappears from your ranking now and the report goes by e-mail for review.', '¿Denunciar al equipo "{n}"? Desaparece de tu ranking ahora y la denuncia va por correo para revisión.', 'Signaler l\'équipe « {n} » ? Elle disparaît de ton classement et le signalement part par e-mail pour vérification.'],
+ ['rk_den_ok', 'Denunciar', 'Report', 'Denunciar', 'Signaler'],
+ ['rk_rules', 'Regras do ranking', 'Ranking rules', 'Reglas del ranking', 'Règles du classement']
+].forEach(r => { DICT.pt[r[0]] = r[1]; DICT.en[r[0]] = r[2]; DICT.es[r[0]] = r[3]; DICT.fr[r[0]] = r[4]; });
+Object.assign(ACT, {
+  rkden(d) { modal(`<h2>⚑ ${t('rk_den')}</h2><p class="desc">${esc(t('rk_den_q', { n: d.n }))}</p><button class="btn" data-a="rkdenok" data-id="${esc(d.id)}" data-n="${esc(d.n)}">${t('rk_den_ok')}</button><button class="btn ghost" data-a="rank">${t('btn_cancel')}</button>`); },
+  rkdenok(d) {
+    const h = rkHidden(); if (!h.includes(d.id)) h.push(d.id); try { localStorage.setItem('hoopix_rk_hide', JSON.stringify(h)); } catch (e) { }
+    try { location.href = 'mailto:' + RK_MAIL + '?subject=' + encodeURIComponent('Denúncia no ranking do Hoopix') + '&body=' + encodeURIComponent('Time: ' + d.n + '\nID: ' + d.id + '\nMotivo: '); } catch (e) { }
+    rankModal(RK.mode);
+  }
 });
 
 </script>
