@@ -722,7 +722,7 @@ const CONFIG = {
   sigma: 4.5, marketSize: 5, rShift: 4, startFame: 40
 };
 /* Versão da Google Play (o app da loja abre com ?app=play): sem loja paga e sem anúncio simulado. */
-const PLAY = (() => { try { if (/[?&]app=play/.test(location.search)) localStorage.setItem('hoopix_play', '1'); return localStorage.getItem('hoopix_play') === '1' || String(document.referrer).indexOf('android-app://') === 0; } catch (e) { return false; } })();
+const PLAY = (() => { try { if (/[?&]app=play/.test(location.search) || String(document.referrer).indexOf('android-app://') === 0) localStorage.setItem('hoopix_play', '1'); return localStorage.getItem('hoopix_play') === '1' || String(document.referrer).indexOf('android-app://') === 0; } catch (e) { return false; } })();
 if (PLAY) CONFIG.simulatePurchases = false;
 const ADI = PLAY ? '🎁' : '📺';
 

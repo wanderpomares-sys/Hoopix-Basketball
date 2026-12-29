@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "br.com.hoopix.twa",
+        "sha256_cert_fingerprints": ["62:C5:45:D3:8D:1A:46:0F:3B:F3:C9:AB:D1:4A:C4:ED:C6:4B:30:93:23:58:5E:BF:69:C7:06:82:F9:FA:9A:68"]
+      }
+    }]
